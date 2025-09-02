@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HeyHi! 👌 - Login</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static',path='/css/output.css') }}"
+    />
+  </head>
+  <body
+    class="bg-gradient-to-br from-blue-400 via-green-300 to-yellow-300 dark:bg-gray-900 transition-colors"
+  >
+    <div class="flex justify-center items-center min-h-screen">
+      <div
+        class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-96 text-center"
+      >
+        <h1 class="text-3xl font-bold text-gray-800 dark:text-white">
+          HeyHi 👋
+        </h1>
+        <p class="text-gray-600 dark:text-gray-300">
+          Welcome back! Please login.
+        </p>
+
+        <form id="loginForm" class="mt-6">
+          <input
+            type="email"
+            name="username"
+            id="email"
+            placeholder="Email"
+            required
+            class="w-full p-3 border rounded-lg dark:bg-gray-700 dark:text-white"
+          />
+          <input
+            type="password"
+            name="password"
+            id="password"
+            placeholder="Password"
+            required
+            class="w-full p-3 border rounded-lg mt-3 dark:bg-gray-700 dark:text-white"
+          />
+          <button
+            type="submit"
+            class="mt-4 w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg"
+          >
+            Login 🚀
+          </button>
+        </form>
+
+        <p class="text-red-500 mt-3 hidden" id="errorMessage"></p>
+        <p class="mt-4 text-gray-700 dark:text-gray-300">
+          New here?
+          <a href="/signup" class="text-blue-500">Create an account</a>
+        </p>
+      </div>
+    </div>
+
+    <button
+      id="themeToggle"
+      class="fixed bottom-5 right-5 bg-gray-800 text-white p-2 rounded-full"
+    >
+      🌙
+    </button>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+      // Theme Toggle
+      $("#themeToggle").on("click", function () {
+        $("body").toggleClass("dark");
+      });
+
+      var apiToken = localStorage.getItem("access_token");
+      console.log(apiToken);
+
+      // Login Form Submission using AJAX
+      $("#loginForm").on("submit", function (event) {
+        event.preventDefault();
+
+        let username = $("#email").val();
+        let password = $("#password").val();
+
+        $.ajax({
+          url: "/users/login",
+          method: "POST",
+          contentType: "application/x-www-form-urlencoded",
+          data: { username, password },
+          success: function (response) {
+            // Store token in localStorage
+            localStorage.setItem("access_token", response.access_token);
+            localStorage.setItem("token_type", response.token_type);
+
+            // Redirect to chat page
+            window.location.href = "/chat";
+          },
+          error: function (xhr) {
+            $("#errorMessage")
+              .text(xhr.responseJSON?.detail || "Invalid credentials ❌")
+              .removeClass("hidden");
+          },
+        });
+      });
+    </script>
+  </body>
+</html>

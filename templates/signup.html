@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HeyHi - Sign Up</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', path='/css/output.css') }}"
+    />
+  </head>
+  <body
+    class="bg-gradient-to-br from-blue-400 via-green-300 to-yellow-300 dark:bg-gray-900 transition-colors"
+  >
+    <div class="flex justify-center items-center min-h-screen">
+      <div
+        class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-96 text-center"
+      >
+        <h1 class="text-3xl font-bold text-gray-800 dark:text-white">
+          HeyHi 🚀
+        </h1>
+        <p class="text-gray-600 dark:text-gray-300">Create your account</p>
+
+        <form id="signupForm" class="mt-6">
+          <input
+            type="text"
+            id="first_name"
+            placeholder="First Name"
+            required
+            class="w-full p-3 border rounded-lg dark:bg-gray-700 dark:text-white"
+          />
+          <input
+            type="text"
+            id="last_name"
+            placeholder="Last Name"
+            required
+            class="w-full p-3 border rounded-lg mt-3 dark:bg-gray-700 dark:text-white"
+          />
+          <input
+            type="text"
+            id="user_tag"
+            placeholder="Username"
+            required
+            class="w-full p-3 border rounded-lg mt-3 dark:bg-gray-700 dark:text-white"
+          />
+          <input
+            type="email"
+            id="email"
+            placeholder="Email"
+            required
+            class="w-full p-3 border rounded-lg mt-3 dark:bg-gray-700 dark:text-white"
+          />
+          <input
+            type="text"
+            id="phone"
+            placeholder="Phone Number"
+            required
+            class="w-full p-3 border rounded-lg mt-3 dark:bg-gray-700 dark:text-white"
+          />
+          <input
+            type="password"
+            id="password"
+            placeholder="Password"
+            required
+            class="w-full p-3 border rounded-lg mt-3 dark:bg-gray-700 dark:text-white"
+          />
+          <button
+            type="submit"
+            class="mt-4 w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg"
+          >
+            Sign Up 🎉
+          </button>
+        </form>
+
+        <p class="text-red-500 mt-3 hidden" id="errorMessage"></p>
+        <p class="mt-4 text-gray-700 dark:text-gray-300">
+          Already have an account?
+          <a href="/" class="text-blue-500">Login</a>
+        </p>
+      </div>
+    </div>
+
+    <button
+      id="themeToggle"
+      class="fixed bottom-5 right-5 bg-gray-800 text-white p-2 rounded-full"
+    >
+      🌙
+    </button>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+      // Toggle dark mode
+      $("#themeToggle").on("click", function () {
+        $("body").toggleClass("dark");
+      });
+
+      // Handle signup form submission with AJAX
+      $("#signupForm").on("submit", function (event) {
+        event.preventDefault();
+
+        let first_name = $("#first_name").val();
+        let last_name = $("#last_name").val();
+        let user_tag = $("#user_tag").val();
+        let email = $("#email").val();
+        let phone = $("#phone").val();
+        let password = $("#password").val();
+
+        $.ajax({
+          url: "/users/register",
+          method: "POST",
+          contentType: "application/json", // Changed to JSON format
+          data: JSON.stringify({
+            first_name,
+            last_name,
+            user_tag,
+            email,
+            phone,
+            password,
+          }),
+          success: function (response) {
+            window.location.href = "/"; // Redirect to login on success
+          },
+          error: function (xhr) {
+            $("#errorMessage")
+              .text(xhr.responseJSON?.detail || "Signup failed ❌")
+              .removeClass("hidden");
+          },
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>hey Hi! 👌</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static',path='/css/output.css') }}"
+    />
+  </head>
+  <body>
+    <h3 class="text-amber-600 animate-bounce">Welcome to Hey HI! 👌</h3>
+    {% if message %}
+    <h4>{{ message }}</h4>
+    {% endif %}
+  </body>
+</html>

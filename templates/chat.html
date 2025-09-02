@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HeyHI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  </head>
+  <style>
+    @keyframes typingAnimation {
+      0% {
+        opacity: 0.3;
+      }
+      50% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0.3;
+      }
+    }
+
+    .typing-indicator {
+      display: flex;
+      align-items: center;
+      font-style: italic;
+    }
+
+    .typing-dots span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin: 0 2px;
+      background: #facc15;
+      border-radius: 50%;
+      animation: typingAnimation 1.5s infinite;
+    }
+
+    .typing-dots span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    .typing-dots span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    /* 🔹 Chat Bubbles */
+    .chat-bubble {
+      max-width: 70%;
+      padding: 10px 15px;
+      border-radius: 15px;
+      font-size: 15px;
+      position: relative;
+      display: inline-block;
+      word-wrap: break-word;
+    }
+
+    .sent {
+      background-color: #0f172a;
+      color: white;
+      align-self: flex-end;
+      text-align: right;
+    }
+
+    .received {
+      background-color: #facc15;
+      color: black;
+      align-self: flex-start;
+      text-align: left;
+    }
+
+    /* 🔹 Chat Box */
+    #chatBox {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 10px;
+    }
+
+    /* 🔹 Friend List */
+    .friend-item {
+      cursor: pointer;
+      padding: 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .friend-item:hover {
+      background: #e2e8f0;
+    }
+
+    .friend-item.online {
+      background: #facc15;
+      font-weight: bold;
+    }
+
+    .dark .friend-item {
+      background: #2d3748;
+    }
+
+    .dark .friend-item:hover {
+      background: #4a5568;
+    }
+  </style>
+  <body class="bg-gray-100 dark:bg-gray-900 flex flex-col h-screen">
+    <!-- 🔹 Navbar -->
+    <nav
+      class="bg-[#1e293b] text-yellow-400 py-4 px-6 text-xl font-semibold shadow-md flex justify-between items-center"
+    >
+      <span>HeyHI Chat 💬</span>
+      <button
+        id="themeToggle"
+        class="bg-yellow-400 text-gray-900 px-3 py-1 rounded-md"
+      >
+        🌙
+      </button>
+    </nav>
+
+    <!-- 🔹 Main Chat Layout -->
+    <div class="flex flex-grow">
+      <!-- 🔹 Sidebar: Friends List -->
+      <aside class="w-1/4 bg-white dark:bg-[#1e293b] border-r p-4">
+        <h3 class="text-lg font-bold text-gray-800 dark:text-yellow-400">
+          Online Friends 🟢
+        </h3>
+        <ul id="onlineFriendsList" class="space-y-3 mt-2"></ul>
+
+        <h3 class="text-lg font-bold mt-6 text-gray-800 dark:text-yellow-400">
+          All Friends
+        </h3>
+        <ul id="friendsList" class="space-y-3 mt-2"></ul>
+      </aside>
+
+      <!-- 🔹 Chat Section -->
+      <main class="w-3/4 flex flex-col">
+        <!-- 🔹 Chat Header -->
+        <header
+          class="bg-[#0f172a] text-yellow-400 text-center py-3 font-bold text-lg"
+        >
+          <span id="chatTitle">Select a Friend to Chat</span>
+        </header>
+
+        <!-- 🔹 Chat Messages -->
+        <section
+          id="chatBox"
+          class="flex-grow p-4 overflow-y-auto space-y-3"
+        ></section>
+
+        <!-- 🔹 Typing Indicator -->
+        <div id="typingIndicator" class="hidden text-sm px-4 text-gray-500">
+          <span id="typingUser"></span> is typing<span class="typing-dots"
+            ><span></span><span></span><span></span
+          ></span>
+        </div>
+
+        <!-- 🔹 Message Input -->
+        <footer
+          class="bg-white dark:bg-[#2d3748] border-t p-3 flex items-center"
+        >
+          <input
+            type="text"
+            id="messageInput"
+            placeholder="Type a message..."
+            class="flex-grow px-4 py-2 border rounded-md focus:outline-none dark:bg-gray-800 dark:text-white"
+          />
+          <button
+            id="sendButton"
+            class="ml-3 bg-[#0f172a] text-yellow-400 px-4 py-2 rounded-md"
+          >
+            Send
+          </button>
+        </footer>
+      </main>
+    </div>
+  </body>
+  <script>
+    let ws;
+    let userId = null;
+    let selectedFriendId = null;
+    let selectedFriendTag = "";
+    let serverUrl = "https://000db-102-88-71-212.ngrok-free.app";
+    let token = localStorage.getItem("access_token");
+
+    if (!token) {
+      alert("You are not logged in. Redirecting to login...");
+      window.location.href = "/login";
+    }
+
+    function connectWebSocket() {
+      let wsUrl = `${serverUrl.replace(
+        "https://",
+        "wss://"
+      )}/chat/ws?token=${token}`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => console.log("Connected ✅");
+
+      ws.onmessage = (event) => {
+        let data = JSON.parse(event.data);
+
+        if (data.typing && data.sender_id === selectedFriendId) {
+          document.getElementById("typingUser").textContent = selectedFriendTag;
+          document.getElementById("typingIndicator").classList.remove("hidden");
+          setTimeout(
+            () =>
+              document
+                .getElementById("typingIndicator")
+                .classList.add("hidden"),
+            2000
+          );
+        } else if (data.type === "online_users") {
+          updateOnlineFriendsList(data.users);
+        } else if (data.sender_id === selectedFriendId) {
+          displayMessage(data.message, "left", data.timestamp);
+        }
+      };
+
+      ws.onclose = () => {
+        console.log("Disconnected ❌. Reconnecting...");
+        setTimeout(connectWebSocket, 5000);
+      };
+    }
+
+    function updateOnlineFriendsList(onlineUsers) {
+      let onlineFriendsList = document.getElementById("onlineFriendsList");
+      onlineFriendsList.innerHTML = "";
+
+      onlineUsers.forEach((user) => {
+        // Remove from "All Friends" if online
+        let existingFriend = document.getElementById(`friend-${user.id}`);
+        if (existingFriend) existingFriend.remove();
+
+        // Now add to Online Friends
+        onlineFriendsList.appendChild(friendItem(user, true));
+      });
+    }
+
+    function updateFriendsList(friends) {
+      let friendsList = document.getElementById("friendsList");
+      friendsList.innerHTML = "";
+      friends.forEach((user) => {
+        if (
+          !document.querySelector(`#onlineFriendsList li[data-id="${user.id}"]`)
+        ) {
+          friendsList.appendChild(friendItem(user, false));
+        }
+      });
+    }
+
+    function friendItem(user, isOnline) {
+      let li = document.createElement("li");
+      li.id = `friend-${user.id}`;
+      li.dataset.id = user.id;
+      li.className =
+        "cursor-pointer flex items-center p-2 bg-gray-100 hover:bg-gray-200 rounded-md";
+      li.innerHTML = `${
+        user.profile_pic
+          ? `<img src="${user.profile_pic}" class="w-8 h-8 rounded-full inline mr-2">`
+          : "👤"
+      } ${user.user_tag} ${isOnline ? "🟢" : ""}`;
+      li.onclick = () => selectFriend(user.id, user.user_tag);
+      return li;
+    }
+
+    function selectFriend(friendId, userTag) {
+      selectedFriendId = friendId;
+      selectedFriendTag = userTag;
+      document.getElementById(
+        "chatTitle"
+      ).textContent = `Chatting with ${userTag}`;
+      document.getElementById("chatBox").innerHTML = "";
+
+      fetch(`${serverUrl}/chat/messages/history?friend_id=${friendId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((response) => response.json())
+        .then((data) => {
+          data.messages.forEach((msg) => {
+            displayMessage(
+              msg.message,
+              msg.sender_id === userId ? "right" : "left",
+              msg.timestamp
+            );
+          });
+        });
+    }
+
+    function displayMessage(message, align, timestamp) {
+      let chatBox = document.getElementById("chatBox");
+      let div = document.createElement("div");
+      div.className = `p-2 rounded-md max-w-xs w-max ${
+        align === "right"
+          ? "bg-blue-500 text-white self-end"
+          : "bg-gray-200 text-black self-start"
+      }`;
+      let time = new Date(timestamp).toLocaleTimeString();
+      div.innerHTML = `${message} <span class="text-xs text-gray-300">${time}</span>`;
+      chatBox.appendChild(div);
+    }
+
+    function sendMessage() {
+      let messageInput = document.getElementById("messageInput");
+      let message = messageInput.value;
+      if (!selectedFriendId) return alert("Select a friend to chat with!");
+      ws.send(JSON.stringify({ recipient_id: selectedFriendId, message }));
+      displayMessage(message, "right", new Date().toISOString());
+      messageInput.value = "";
+    }
+
+    function loadFriends() {
+      fetch(`${serverUrl}/friends/friends-list`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((response) => response.json())
+        .then((data) => {
+          console.log("Friends API Response:", data);
+          if (Array.isArray(data)) updateFriendsList(data);
+          else if (data.friends && Array.isArray(data.friends))
+            updateFriendsList(data.friends);
+        });
+    }
+
+    function getCurrentUser() {
+      fetch(`${serverUrl}/users/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((response) => response.json())
+        .then((data) => (userId = data.id));
+    }
+
+    function loadOnlineFriends() {
+      console.log("Fetching online friends..."); // Debug log
+
+      fetch(`${serverUrl}/friends/online`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((response) => response.json())
+        .then((data) => {
+          console.log("Online friends response:", data); // Debug log
+          if (!Array.isArray(data)) {
+            console.error("Unexpected response:", data);
+            return;
+          }
+          updateOnlineFriendsList(data);
+        })
+        .catch((error) =>
+          console.error("Error fetching online friends:", error)
+        );
+    }
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      document.body.classList.toggle("dark");
+    });
+
+    document
+      .getElementById("sendButton")
+      .addEventListener("click", sendMessage);
+
+    document
+      .getElementById("messageInput")
+      .addEventListener("keypress", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+
+    getCurrentUser();
+    loadFriends();
+    loadOnlineFriends();
+    connectWebSocket();
+    setInterval(loadOnlineFriends, 2000);
+  </script>
+</html>
